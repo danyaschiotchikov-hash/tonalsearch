@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Тренажер «Модуляция и ступени»</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        :root {
+            --bg-color: #1e3a8a;
+            --panel-bg: #ffffff;
+            --text-main: #333333;
+            --primary: #4a90e2;
+            --success: #6cc070;
+            --danger: #e25a5a;
+            --border: #e0e0e0;
+        }
+
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            max-width: 650px;
+            width: 100%;
+            background: var(--panel-bg);
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.2);
+        }
+
+        h1 {
+            font-size: 24px;
+            text-align: center;
+            margin-top: 0;
+            margin-bottom: 25px;
+            color: var(--text-main);
+        }
+
+        .controls {
+            display: grid;
+            gap: 15px;
+            margin-bottom: 25px;
+            padding: 20px;
+            background: #fafafa;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        select, button, input[type="range"] {
+            padding: 8px 12px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            font-size: 14px;
+        }
+
+        button {
+            background: var(--primary);
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            background: #357abd;
+        }
+
+        button:disabled {
+            background: #a0c4e8;
+            cursor: not-allowed;
+        }
+
+        .btn-large {
+            width: 100%;
+            padding: 14px;
+            font-size: 16px;
+            margin-bottom: 20px;
+        }
+
+        .val-badge {
+            background: var(--primary);
+            color: white;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 13px;
+            font-weight: bold;
+            min-width: 65px;
+            text-align: center;
+        }
+
+        .keyboard-wrapper {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 20px;
+            margin-top: 20px;
+        }
+
+        .keyboard {
+            display: flex;
+            position: relative;
+            height: 140px;
+            width: 100%;
+            border-radius: 4px;
+            overflow: hidden;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        .key {
+            cursor: pointer;
+            border: 1px solid #ccc;
+            border-radius: 0 0 4px 4px;
+            transition: background 0.1s;
+        }
+
+        .key.white {
+            flex: 1;
+            background: white;
+            z-index: 1;
+        }
+
+        .key.black {
+            position: absolute;
+            height: 85px;
+            background: #222;
+            z-index: 2;
+            border-radius: 0 0 3px 3px;
+        }
+
+        .key.white:hover { background: #f0f0f0; }
+        .key.black:hover { background: #444; }
+
+        .key.active { background: #4a90e2 !important; } /* Подсветка базовой ноты */
+        .key.correct { background: var(--success) !important; }
+
+        .flashcard-buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+
+        .flashcard-buttons button {
+            background: #fff;
+            color: var(--primary);
+            border: 2px solid var(--primary);
+            padding: 10px 20px;
+        }
+        
+        .flashcard-buttons button:hover {
+            background: #f0f8ff;
+        }
+
+        .answer-text {
+            font-size: 22px;
+            font-weight: bold;
+            min-height: 30px;
+            text-align: center;
+            color: var(--success);
+            margin-top: 15px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Тренажер тонального слуха</h1>
+    
+    <div class="controls">
+        <div class="control-group">
+            <label>Базовая нота:</label>
+            <select id="base-note-select">
+                <option value="rand">Случайная</option>
+                <option value="9" selected>A (Ля)</option>
+                <option value="10">Bb (Си-бемоль)</option>
+                <option value="11">B (Си)</option>
+                <option value="0">C (До)</option>
+                <option value="1">Db (Ре-бемоль)</option>
+                <option value="2">D (Ре)</option>
+                <option value="3">Eb (Ми-бемоль)</option>
+                <option value="4">E (Ми)</option>
+                <option value="5">F (Фа)</option>
+                <option value="6">F# (Фа-диез)</option>
+                <option value="7">G (Соль)</option>
+                <option value="8">Ab (Ля-бемоль)</option>
+            </select>
+        </div>
+        <div class="control-group">
+            <label>Разрешить обращения аккордов:</label>
+            <input type="checkbox" id="use-inversions">
+        </div>
+        <div class="control-group">
+            <label>Наслоение / Пауза (сек):</label>
+            <div style="display: flex; gap: 12px; align-items: center;">
+                <input type="range" id="overlap-slider" min="-2.0" max="1.5" step="0.5" value="0">
+                <span id="overlap-val" class="val-badge">0.0 сек</span>
+            </div>
+        </div>
+    </div>
+
+    <button id="btn-generate" class="btn-large" disabled onclick="startGeneration()">Загрузка звуков рояля...</button>
+
+    <div class="flashcard-buttons">
+        <button onclick="repeatAudio()">Повторить звук</button>
+        <button onclick="showAnswer()">Показать ответ</button>
+    </div>
+
+    <div class="keyboard-wrapper">
+        <div class="keyboard" id="keyboard">
+            <!-- Клавиатура генерируется через JS -->
+        </div>
+    </div>
+
+    <div id="keyboard-answer" class="answer-text"></div>
+</div>
+
+<script>
+    const masterVolume = new Tone.Volume(0).toDestination();
+
+    // Загрузка реальных сэмплов фортепиано (Salamander Grand Piano)
+    const sampler = new Tone.Sampler({
+        urls: {
+            "C2": "C2.mp3",
+            "D#2": "Ds2.mp3",
+            "F#2": "Fs2.mp3",
+            "A2": "A2.mp3",
+            "C3": "C3.mp3",
+            "D#3": "Ds3.mp3",
+            "F#3": "Fs3.mp3",
+            "A3": "A3.mp3",
+            "C4": "C4.mp3",
+            "D#4": "Ds4.mp3",
+            "F#4": "Fs4.mp3",
+            "A4": "A4.mp3",
+            "C5": "C5.mp3",
+            "D#5": "Ds5.mp3",
+            "F#5": "Fs5.mp3",
+            "A5": "A5.mp3"
+        },
+        release: 1.5,
+        baseUrl: "https://tonejs.github.io/audio/salamander/",
+        onload: () => {
+            // Разблокируем кнопку, когда звуки скачались
+            const btn = document.getElementById('btn-generate');
+            btn.innerText = "Сгенерировать задачу";
+            btn.disabled = false;
+        }
+    }).connect(masterVolume);
+
+    const noteNames = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]; // Строго один энгармонизм
+    
+    let currentTonicPc = null;
+    let currentModeText = "";
+    let isTaskActive = false;
+    
+    let pbBaseMidi = 0;
+    let pbTargetChord = [];
+    let currentOverlap = 0.0;
+
+    function getClosestChord(baseMidi, rootPc, isMinor, allowInv) {
+        let bestChord = [];
+        let minScore = 9999; 
+        const inversions = allowInv ? [0, 1, 2] : [0];
+        
+        for (let oct = 3; oct <= 4; oct++) {
+            let r = rootPc + oct * 12;
+            let t = r + (isMinor ? 3 : 4);
+            let f = r + 7;
+            
+            for (let inv of inversions) {
+                let chord = [r, t, f];
+                if (inv === 1) chord = [t, f, r + 12];
+                if (inv === 2) chord = [f, r + 12, t + 12];
+                
+                // Считаем сумму расстояний всех звуков аккорда до базовой ноты
+                let sumDist = chord.reduce((sum, n) => sum + Math.abs(n - baseMidi), 0);
+                
+                // Бонус, если базовая нота находится ВНУТРИ аккорда (между крайними звуками) или дублируется
+                let minNote = Math.min(...chord);
+                let maxNote = Math.max(...chord);
+                let isInside = (baseMidi >= minNote && baseMidi <= maxNote);
+                let score = sumDist + (isInside ? -5 : 0);
+                
+                // Штраф, если ноты выходят за пределы визуальной клавиатуры (C3 - C5, т.е. 48 - 72)
+                let outOfBoundsPenalty = chord.some(n => n < 48 || n > 72) ? 1000 : 0;
+                
+                score += outOfBoundsPenalty;
+
+                if (score < minScore) {
+                    minScore = score;
+                    bestChord = chord;
+                }
+            }
+        }
+        return bestChord;
+    }
+
+    function buildKeyboard() {
+        const kb = document.getElementById('keyboard');
+        kb.innerHTML = '';
+        let whiteCount = 0;
+        const totalWhiteKeys = 15; // Две октавы от C3 до C5
+
+        for (let i = 0; i <= 24; i++) { 
+            const midi = 48 + i; 
+            const pc = midi % 12;
+            const isBlack = [1, 3, 6, 8, 10].includes(pc);
+            
+            const key = document.createElement('div');
+            key.className = `key ${isBlack ? 'black' : 'white'}`;
+            key.dataset.midi = midi;
+            key.dataset.pc = pc;
+            
+            if (isBlack) {
+                key.style.left = `calc((100% / ${totalWhiteKeys}) * ${whiteCount} - (3.5% / 2))`;
+                key.style.width = `3.5%`;
+            } else {
+                whiteCount++;
+            }
+            
+            // Нажатие на клавишу ПРОСТО издает звук (Тестер)
+            key.addEventListener('mousedown', async () => {
+                if (Tone.context.state !== 'running') await Tone.start();
+                // Используем сэмплер для одиночной ноты
+                sampler.triggerAttackRelease(Tone.Frequency(midi, "midi").toNote(), "8n", Tone.now());
+            });
+            kb.appendChild(key);
+        }
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+        buildKeyboard();
+        
+        const overlapSlider = document.getElementById('overlap-slider');
+        const overlapVal = document.getElementById('overlap-val');
+        
+        overlapSlider.addEventListener('input', (e) => {
+            currentOverlap = parseFloat(e.target.value);
+            overlapVal.innerText = currentOverlap > 0 ? "+" + currentOverlap.toFixed(1) + " сек" : currentOverlap.toFixed(1) + " сек";
+        });
+    });
+
+    function resetUI() {
+        document.getElementById('keyboard-answer').innerText = "";
+        document.querySelectorAll('.key').forEach(k => {
+            k.classList.remove('active', 'correct');
+        });
+        isTaskActive = false;
+    }
+
+    function playSequence() {
+        Tone.Transport.cancel();
+        let now = Tone.now();
+        
+        // 1. Базовая нота. Если наслоение положительное, удлиняем ее звучание
+        let baseDuration = 2.0;
+        if (currentOverlap > 0) baseDuration = 2.0 + currentOverlap;
+        
+        const baseNoteStr = Tone.Frequency(pbBaseMidi, "midi").toNote();
+        sampler.triggerAttackRelease(baseNoteStr, baseDuration, now);
+        
+        // 2. Высчитываем время вступления аккорда с учетом ползунка
+        const chordStartTime = now + 2.0 - currentOverlap;
+        
+        const tNotes = pbTargetChord.map(m => Tone.Frequency(m, "midi").toNote());
+        sampler.triggerAttackRelease(tNotes, "2.5s", chordStartTime);
+        
+        Tone.Transport.start();
+    }
+
+    async function startGeneration() {
+        await Tone.start();
+        resetUI();
+        isTaskActive = true;
+        
+        const useInversions = document.getElementById('use-inversions').checked;
+        const baseNoteVal = document.getElementById('base-note-select').value;
+        
+        if (baseNoteVal === 'rand') {
+            const basePc = Math.floor(Math.random() * 12);
+            pbBaseMidi = 55 + Math.floor(Math.random() * 6); // от G3 до C4
+            if (pbBaseMidi % 12 !== basePc) {
+                pbBaseMidi = 48 + basePc;
+                if (pbBaseMidi < 55) pbBaseMidi += 12;
+            }
+        } else {
+            const basePc = parseInt(baseNoteVal);
+            pbBaseMidi = 48 + basePc;
+            if (pbBaseMidi < 55) pbBaseMidi += 12; // Центруем
+        }
+        
+        const isMinor = Math.random() > 0.5;
+        currentModeText = isMinor ? "минор" : "мажор";
+        currentTonicPc = Math.floor(Math.random() * 12);
+        
+        pbTargetChord = getClosestChord(pbBaseMidi, currentTonicPc, isMinor, useInversions);
+        
+        // Подсвечиваем базовую ноту синим
+        const baseKey = document.querySelector(`.key[data-midi="${pbBaseMidi}"]`);
+        if (baseKey) baseKey.classList.add('active');
+        
+        playSequence();
+    }
+
+    function repeatAudio() {
+        if (!isTaskActive && currentTonicPc === null) return;
+        playSequence();
+    }
+
+    function showAnswer() {
+        if (!isTaskActive || currentTonicPc === null) return;
+        isTaskActive = false;
+        
+        const answerText = `Правильный ответ: ${noteNames[currentTonicPc]} ${currentModeText}`;
+        
+        // Подсвечиваем ровно те ноты, которые только что прозвучали в целевом аккорде
+        pbTargetChord.forEach(m => {
+            const chordKey = document.querySelector(`.key[data-midi="${m}"]`);
+            if (chordKey) chordKey.classList.add('correct');
+        });
+
+        document.getElementById('keyboard-answer').innerText = answerText;
+    }
+</script>
+</body>
+</html>
